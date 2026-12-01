@@ -1,3 +1,4 @@
+import { vegetationInstances } from './vegetation-instances.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { Foliage } from './Foliage.js'
@@ -50,7 +51,7 @@ export class Trees
     setBodies()
     {
         this.game.materials.updateObject(this.modelParts.body)
-        this.bodies = new THREE.InstancedMesh(this.modelParts.body.geometry, this.modelParts.body.material, this.references.length)
+        this.bodies = vegetationInstances(this.modelParts.body.geometry, this.modelParts.body.material, this.references.length)
         this.bodies.instanceMatrix.setUsage(THREE.StaticDrawUsage)
         this.bodies.castShadow = true
         this.bodies.receiveShadow = true

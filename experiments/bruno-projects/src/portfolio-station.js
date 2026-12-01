@@ -2,6 +2,7 @@ import { subjectCorners } from "./phone-framing.js";
 import { letteringBaseline } from "./canvas-lettering.js";
 import * as T from "three/webgpu";
 import gsap from "gsap";
+import { getShadowMaterial } from "three/tsl";
 import { References } from "./bruno/References.js";
 import { Floor } from "./bruno/World/Floor.js";
 import { Grass } from "./bruno/World/Grass.js";
@@ -393,21 +394,42 @@ export function createPortfolioStation(world,readWork,firstCover) {
     prepareShaders(){
       const renderer = world.renderer;
       if (active || !renderer.getContext()?.getExtension("KHR_parallel_shader_compile")) return;
-      // Submit the exhibit programs for its actual camera and color target. Restore
-      // visibility in this task, before the next render or any navigation can run.
-      viewCamera.fov = pose().fov;
-      viewCamera.aspect = camera.aspect;
-      viewCamera.updateProjectionMatrix();
+      // WebKit links different programs for the shadow map and the linear color
+      // pass. Match both passes and include the exhibit outside the entrance view.
+      const light = game.lighting.light;
       const target = renderer.getRenderTarget();
-      hubPresentation.visible = false;
-      group.visible = true;
+      const output = renderer.outputColorSpace, tone = renderer.toneMapping;
+      const material = scene.overrideMaterial;
+      const culled = [];
+      activate(true);
+      group.traverseVisible(object => {
+        if (object.isMesh && object.frustumCulled) {
+          culled.push(object);
+          object.frustumCulled = false;
+        }
+      });
+      const jobs = [];
       try {
+        if (world.sceneTarget) {
+          renderer.toneMapping = T.NoToneMapping;
+          renderer.outputColorSpace = T.ColorManagement.workingColorSpace;
+        }
+        if (light.shadow.map) {
+          scene.overrideMaterial = getShadowMaterial(light);
+          renderer.setRenderTarget(light.shadow.map);
+          jobs.push(renderer.compileAsync(scene, light.shadow.camera));
+        }
+        scene.overrideMaterial = material;
         renderer.setRenderTarget(world.sceneTarget);
-        return renderer.compileAsync(scene, viewCamera);
+        jobs.push(renderer.compileAsync(scene, camera));
+        return Promise.all(jobs);
       } finally {
+        scene.overrideMaterial = material;
         renderer.setRenderTarget(target);
-        group.visible = false;
-        hubPresentation.visible = true;
+        renderer.toneMapping = tone;
+        renderer.outputColorSpace = output;
+        for (const object of culled) object.frustumCulled = true;
+        activate(false);
       }
     },
     async warm(){activate(true);await world.renderer.compileAsync(scene,camera);activate(false);},

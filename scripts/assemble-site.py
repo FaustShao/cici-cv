@@ -127,6 +127,24 @@ for p in OUT.rglob('*'):
   p.write_text(body)
  elif p.suffix=='.css':
   body=p.read_text();body=re.sub(r'url\(\s*(["\']?)([^)"\']+)\1\s*\)',lambda m:'url('+m[1]+version(m[2],p.parent)+m[1]+')',body);p.write_text(body)
+# Serve the layered portfolio readers' layout and controls in the document response.
+# Keep scripts separate and in their authored order, after their DOM exists.
+for name in ('tideline.html','safepaw.html','dream-sentinel.html','gazette.html','portfolio-local.html'):
+ page=OUT/name
+ scripts=[]
+ def inline_script(match):
+  links=Links();links.feed(match[0])
+  source=OUT/unquote(urlsplit(links.urls[0]).path)
+  scripts.append('<script>'+source.read_text().replace('</script','<\\/script')+'</script>')
+  return ''
+ def inline_style(match):
+  links=Links();links.feed(match[0])
+  sheet=OUT/unquote(urlsplit(links.urls[0]).path)
+  # Relative font and artwork URLs resolve identically for these root-level sheets.
+  return '<style>'+sheet.read_text()+'</style>' if sheet.parent==page.parent else match[0]
+ body=re.sub(r'<script\b(?=[^>]*\bdefer\b)(?=[^>]*\bsrc=)[^>]*></script>',inline_script,page.read_text())
+ body=re.sub(r'<link rel="stylesheet" href="[^"]+"\s*/?>',inline_style,body)
+ page.write_text(body.replace('</body>','\n'.join(scripts)+'\n</body>',1))
 report={'revision':revision,'entrypoints':['index.html','portfolio.html','works.html','resume.html','bruno-preview/hub.html','bruno-preview/index.html',*entries[1:],'cecilia-world/haha-world.html','cecilia-world/icod.html','cecilia-world/sonicsense.html'],'runtime_files':sorted(files),'excluded':['island*.js','island.css','app.js','styles.css','world-resume.css','site.js','site.css','click-sounds.html','cecilia-world/review','assets/vendor/three.module.min.js','*-v2.webp','legacy redirect documents'],'entry_mode':'current application HTML; no intermediate redirect','resource_versioning':'content-derived build query + Vite module hashes'}
 (OUT/'release.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
 print(f'Assembled revision {revision}: {len(report["entrypoints"])} current entries; {len(files)} root runtime files; no legacy interface or review assets.')

@@ -1,3 +1,4 @@
+import { vegetationInstances } from './vegetation-instances.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { color, uniform, mix, output, instance, smoothstep, min, vec4, PI, vertexIndex, rotateUV, sin, uv, texture, float, Fn, positionLocal, vec3, transformNormalToView, normalWorld, positionWorld, frontFacing, If, screenUV, vec2, viewportResolution, screenSize, instanceIndex, varying, range, positionGeometry, storage, instancedBufferAttribute, normalLocal } from 'three/tsl'
@@ -193,14 +194,13 @@ export class Foliage
     
     setInstancedMesh()
     {
-        this.mesh = new THREE.InstancedMesh(this.geometry, this.material.instance, this.transformMatrices.length)
+        this.mesh = vegetationInstances(this.geometry, this.material.instance, this.transformMatrices.length)
         this.mesh.receiveShadow = true
         this.mesh.castShadow = true
-        this.mesh.count = this.transformMatrices.length
         this.mesh.frustumCulled = false
         this.game.scene.add(this.mesh)
 
-        this.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(this.mesh.count * 16), 16)
+        this.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(this.mesh.instanceMatrix.array.length), 16)
         this.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
 
         let i = 0
@@ -209,7 +209,7 @@ export class Foliage
             matrix.toArray(this.instanceMatrix.array, i * 16)
             i++
         }
-        this.restMatrices = this.instanceMatrix.array.slice()
+        this.restMatrices = this.instanceMatrix.array.slice(0, this.mesh.count * 16)
     }
 
     update()
