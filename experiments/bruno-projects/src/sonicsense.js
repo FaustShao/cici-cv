@@ -1,3 +1,4 @@
+import manifest from "../../../assets/sonicsense/manifest.json";
 import { versionedURL } from './world-base.js';
 import '../../../project-info.css';
 import './sonicsense.css';
@@ -7,15 +8,6 @@ const root=new URL('../assets/sonicsense/',location.href);
 const asset=path=>versionedURL(path,root);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 try { if(parent!==window)document.documentElement.dataset.embedded='true'; } catch {}
-let manifest;
-try {
-  const response=await fetch(asset('manifest.json'));
-  if(!response.ok)throw new Error('Document unavailable');
-  manifest=await response.json();
-} catch(error) {
-  $('film-error').hidden=false;
-  throw error;
-}
 const {pages,chapters}=manifest,stage=$('film-stage'),track=$('film-track');
 const state={index:0,offset:0,target:0};
 let ribbon, width=0,frameWidth=0,frame=0,lastTime=0,floatTime=0,velocity=0,drag=null,suppressClickUntil=0,viewerToken=0,disposed=false;

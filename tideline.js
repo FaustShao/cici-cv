@@ -18,9 +18,9 @@
       render();window.scrollTo({top:0,behavior:'instant'});
     }else document.querySelector('.portfolio-bar a[href^="portfolio.html"]').click();
   });
-  const image = (folder, file, alt) => {
+  const image = (folder, file, alt, lazy = false, fraction = 0) => {
     const img = document.createElement('img');
-    window.CeciliaSetArtwork(img, `assets/tideline/${folder}/${encodeURIComponent(file)}.png`);
+    window.CeciliaSetArtwork(img, `assets/tideline/${folder}/${encodeURIComponent(file)}.png`, lazy, fraction);
     img.alt = alt;
     img.decoding = 'async';
     return img;
@@ -163,8 +163,7 @@
     const height=current==='home'?3538:current==='teas'?2243:current==='merch'?2590:current==='material'?2736:current==='packaging'?3130:current==='diary'?12961:current==='service'?4307:18112;canvas.style.height=`${height}px`;
     shell.append(canvas);root.append(shell);
     function layer(folder,file,x,y,w,h,alt,zoom=false,external=null) {
-      const img=image(folder,file,alt);img.width=Math.round(w*2);img.height=Math.round(h*2);
-      if(y>2000)img.loading='lazy';
+      const img=image(folder,file,alt,y>2000,w/1728);img.width=Math.round(w*2);img.height=Math.round(h*2);
       const node=external?document.createElement('a'):zoom?document.createElement('button'):img;
       if(external){
         node.className=`research-external${external.plant?' plant-link':''}`;node.href=external.url;node.target='_blank';node.rel='noopener noreferrer';

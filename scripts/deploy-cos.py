@@ -37,8 +37,13 @@ def settings(environ):
 
 def content_headers(path):
     content_type = MIME_TYPES.get(path.suffix) or mimetypes.guess_type(path.name)[0] or 'application/octet-stream'
-    # Revalidate entrypoints, scripts and manifests; cache artwork briefly.
-    cache = 'no-cache, max-age=0, must-revalidate' if path.suffix in {'.html', '.js', '.css', '.json'} else 'public, max-age=300'
+    # HTML and manifests discover new builds. Assembly versions the script and CSS URLs.
+    if path.suffix in {'.html', '.json'}:
+        cache = 'no-cache, max-age=0, must-revalidate'
+    elif path.parent.parts[-2:] == ('cecilia-world', 'assets') and re.fullmatch(r'.+-[\w-]{8}\.(js|css)', path.name):
+        cache = 'public, max-age=31536000, immutable'
+    else:
+        cache = 'public, max-age=300'
     return content_type, cache
 
 

@@ -11,12 +11,21 @@ import { ProjectsArea } from "./bruno/World/Areas/ProjectsArea.js";
 import { addWorldAtmosphere } from "./world-atmosphere.js";
 import data from "./data/projects.js";
 
+const firstCoverKey = data[0].images[0];
+export async function loadPortfolioCover(world, path = 'projects/images/' + firstCoverKey) {
+  const texture = await world.textures.loadAsync(world.asset(path));
+  texture.flipY = false;
+  texture.colorSpace = T.SRGBColorSpace;
+  texture.magFilter = texture.minFilter = T.LinearFilter;
+  return texture;
+}
+
 // One station in the existing world; never creates a renderer, camera or render loop.
-export async function createPortfolioStation(world,readWork) {
+export function createPortfolioStation(world,readWork,firstCover) {
   const {game,scene,camera,originalResources}=world;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const noop=()=>{},silent={play:noop};
-  let selected=0,area,updateProjectLabels=()=>{};
+  let selected=0,displayedSelection,area,updateProjectLabels=()=>{};
   const hubPresentation=new T.Group();hubPresentation.name="home-stations";
   for(const node of [...scene.children])if(!world.sharedSceneNodes.has(node))hubPresentation.add(node);
   scene.add(hubPresentation);
@@ -192,13 +201,7 @@ export async function createPortfolioStation(world,readWork) {
     getLoader() {
       return {
         load(path, callback) {
-          world.textures.load(world.asset(path), (tex) => {
-            tex.flipY = false;
-            tex.colorSpace = T.SRGBColorSpace;
-            tex.magFilter = T.LinearFilter;
-            tex.minFilter = T.LinearFilter;
-            callback(tex);
-          });
+          loadPortfolioCover(world, path).then(callback).catch(error => console.warn("Exhibit cover:", path, error));
         },
       };
     },
@@ -243,7 +246,9 @@ export async function createPortfolioStation(world,readWork) {
   area.shadeMix.images.mixUniform.value = area.shadeMix.images.max;
   area.shadeMix.texts.mixUniform.value = area.shadeMix.texts.max;
   area.url.open = readWork;
+  area.images.resources.set(firstCoverKey, {loaded: true, texture: firstCover});
   select(0);
+  area.images.loadEnded(firstCoverKey);
   // Only the visible pagination dots can receive pointer input.
   for (const hit of hitAreas) {
     const dot = area.pagination.items.find((item) => item.intersect === hit);
@@ -291,7 +296,10 @@ export async function createPortfolioStation(world,readWork) {
     syncSelection();
   }
   function syncSelection(){
-    selected=area?.navigation.index??selected;updateProjectLabels();
+    selected=area?.navigation.index??selected;
+    if (selected === displayedSelection) return;
+    displayedSelection = selected;
+    updateProjectLabels();
     document.getElementById("selection").textContent=String(selected+1).padStart(2,"0")+" / "+String(data.length).padStart(2,"0");
     document.getElementById("project-name").textContent=data[selected].title;
   }
@@ -375,8 +383,6 @@ export async function createPortfolioStation(world,readWork) {
   area.title.textCanvas.updateText(data[0].title);
   area.url.textCanvas.updateText("点击查看完整项目");
   area.url.panel.scale.x=Math.max(2.4,area.url.textCanvas.getMeasure().width/area.texts.density+.9);
-  // Decode the selected cover once before the shared scene is revealed.
-  await new Promise((resolve,reject)=>{const started=performance.now();function check(){if(area.images.initiated&&area.images.loadProgress.value===1)return resolve();if(performance.now()-started>60000)return reject(new Error("作品集封面加载失败"));setTimeout(check,20);}check();});
   activate(false);
   return {area,game,renderer:world.renderer,group,hubPresentation,pose,activate,select,pick,
     get selected(){return area.navigation.index;},get current(){return data[area.navigation.index];},
@@ -384,6 +390,26 @@ export async function createPortfolioStation(world,readWork) {
     hover(next){if(next!==this.hovered){this.hovered?.onLeave?.();next?.onEnter?.();this.hovered=next;}},
     clearHover(){this.hover(null);},
     ready:()=>area.images.initiated&&area.images.loadProgress.value===1,
+    prepareShaders(){
+      const renderer = world.renderer;
+      if (active || !renderer.getContext()?.getExtension("KHR_parallel_shader_compile")) return;
+      // Submit the exhibit programs for its actual camera and color target. Restore
+      // visibility in this task, before the next render or any navigation can run.
+      viewCamera.fov = pose().fov;
+      viewCamera.aspect = camera.aspect;
+      viewCamera.updateProjectionMatrix();
+      const target = renderer.getRenderTarget();
+      hubPresentation.visible = false;
+      group.visible = true;
+      try {
+        renderer.setRenderTarget(world.sceneTarget);
+        return renderer.compileAsync(scene, viewCamera);
+      } finally {
+        renderer.setRenderTarget(target);
+        group.visible = false;
+        hubPresentation.visible = true;
+      }
+    },
     async warm(){activate(true);await world.renderer.compileAsync(scene,camera);activate(false);},
   };
 }

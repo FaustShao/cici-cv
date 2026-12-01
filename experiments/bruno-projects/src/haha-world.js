@@ -1,3 +1,4 @@
+import manifest from "../../../assets/haha-world/manifest.json";
 import { versionedURL } from "./world-base.js";
 import * as THREE from 'three';
 import { LeafThroughObject } from 'leafthrough';
@@ -10,7 +11,6 @@ const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const assetRoot = new URL('../assets/haha-world/', location.href);
-const manifest = await (await fetch(versionedURL('manifest.json', assetRoot))).json();
 const sources = manifest.pages.map(p => ({ src: versionedURL(p.src, location.href), alt: `${p.number} / 30 · ${p.label}`, text: p.text }));
 // A blank inside back cover keeps the 30 supplied pages intact and the printed back cover outside.
 sources.push({ src: versionedURL('pages/inside-back.webp', assetRoot), alt: '封底内页（留白）' });

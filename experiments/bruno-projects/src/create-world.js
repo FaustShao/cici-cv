@@ -186,7 +186,10 @@ export async function createWorld(canvas, progress, phone, onDeviceLoss) {
   game.resources = {};
   const done = () =>
     progress(++loaded, Object.keys(models).length + Object.keys(maps).length);
-  await Promise.all([
+  const ttf = new TTFLoader();
+  const [english, chinese] = await Promise.all([
+    ttf.loadAsync(asset("fonts/scene-latin.ttf")),
+    ttf.loadAsync(asset("fonts/scene-sans.ttf")),
     ...Object.entries(models).map(async ([key, path]) => {
       game.resources[key] = await gltf.loadAsync(asset("bruno/" + path));
       done();
@@ -495,11 +498,6 @@ export async function createWorld(canvas, progress, phone, onDeviceLoss) {
     pipeline.outputNode = low ? renderColor.add(glow) : sceneColor.add(glow);
     pipeline.needsUpdate = true;
   }
-  const ttf = new TTFLoader();
-  const [english, chinese] = await Promise.all([
-    ttf.loadAsync(asset("fonts/scene-latin.ttf")),
-    ttf.loadAsync(asset("fonts/scene-sans.ttf")),
-  ]);
   return {
     webKit,
     presentScene,
@@ -509,6 +507,7 @@ export async function createWorld(canvas, progress, phone, onDeviceLoss) {
     camera,
     renderer,
     pipeline,
+    sceneTarget: supportsEffects ? renderPass.renderTarget : null,
     center,
     clean,
     setTheme,

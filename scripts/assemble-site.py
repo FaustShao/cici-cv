@@ -98,16 +98,16 @@ def version(value,parent):
  if target.suffix.lower()not in {'.html','.js','.css','.woff2','.ttf','.otf','.png','.webp','.svg','.jpg','.mp3','.pdf'}:return value
  query=dict(parse_qsl(u.query));query['build']=revision
  return u.path+'?'+urlencode(query)+(('#'+u.fragment)if u.fragment else '')
-# An inline pre-paint gate also covers cached HTML and browser back/forward restores.
+# Start both small boot scripts while parsing HTML, without a blocking script request.
+release_guard = (OUT/'release-guard.js').read_text()
+page_boot = (ROOT/'page-boot.js').read_text()
 for p in OUT.rglob('*.html'):
  directory=posixpath.relpath('.',str(p.relative_to(OUT).parent))+'/'
- guard=posixpath.relpath('release-guard.js',str(p.relative_to(OUT).parent))
  boot=(f'<meta name="cecilia-release" content="{revision}">'
        f'<meta name="cecilia-release-root" content="{directory}">'
        '<style>html[data-release-state="checking"] body *{visibility:hidden!important;pointer-events:none!important}</style>'
-       '<script>document.documentElement.dataset.releaseState="checking";</script>'
-       f'<script src="{guard}" onerror="delete document.documentElement.dataset.releaseState"></script>')
- body=p.read_text()
+       f'<script>{release_guard}</script>')
+ body=p.read_text().replace('<script src="page-boot.js"></script>',f'<script>{page_boot}</script>')
  charset=re.search(r'<meta charset=[^>]+>',body)
  encoding=charset[0] if charset else '<meta charset="utf-8">'
  if charset:body=body.replace(encoding,'',1)

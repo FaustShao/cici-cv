@@ -348,10 +348,6 @@ body[data-phone-layout] #reader .reader-bar :is(button, a) { min-height: 44px; }
 body:not([data-music="ready"]) #music-switch,
 body:not([data-place="home"]) #music-switch { display: none; }
 
-#retry-loading {
-  position: fixed; z-index: 11000; bottom: 8vh; left: 50%; transform: translateX(-50%);
-}
-#retry-loading[hidden], #loading[hidden] ~ #retry-loading { display: none; }
 /* The percentage also needs to be visible before the scene module arrives. */
 @media (prefers-reduced-motion: reduce) {
   #loading:not([hidden]) { visibility: visible; pointer-events: auto; }

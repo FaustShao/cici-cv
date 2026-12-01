@@ -16,6 +16,22 @@ const root = process.env.PREVIEW_ROOT || 'http://127.0.0.1:8770/cici-cv/';
     assert.ok(await page.evaluate(() => designWorld.world.renderer.backend.isWebGLBackend));
     await page.evaluate(() => preview.select(2));
 
+    // A slow, successful navigation must keep its original iframe and the back control.
+    let releaseDocument;
+    const held = new Promise(resolve => { releaseDocument = resolve; });
+    await page.route('**/dream-sentinel.html*', async route => {
+      await held;
+      await route.continue();
+    }, {times: 1});
+    await page.locator('#open-work').tap();
+    await page.waitForTimeout(8500);
+    assert.equal(await page.locator('.reader-load-notice').count(), 0);
+    assert.ok(await page.locator('#close-reader').isVisible());
+    releaseDocument();
+    await page.frameLocator('#frames iframe').locator('#reading-size').waitFor();
+    await page.locator('#close-reader').tap();
+    await page.waitForFunction(() => !history.state?.overlay);
+
     // Drop the project document itself. A retry must replace the failed frame.
     const project = '**/dream-sentinel.html*';
     await page.route(project, route => route.abort(), {times: 1});

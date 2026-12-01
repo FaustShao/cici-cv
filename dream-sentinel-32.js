@@ -12,7 +12,7 @@
     Object.assign(wrapper.style,{left:`${layer.x}px`,top:`${layer.y}px`,width:`${layer.w}px`,height:`${layer.h}px`},layer.style||{});
     if(layer.file){
       const img=document.createElement('img');
-      window.CeciliaSetArtwork(img, `assets/dream-sentinel/3.2/${encodeURIComponent(layer.file)}`, true);
+      window.CeciliaSetArtwork(img, `assets/dream-sentinel/3.2/${encodeURIComponent(layer.file)}`, true, layer.w / 3488);
       img.alt=layer.alt;img.decoding='async';img.draggable=false;
       wrapper.append(img);
     }

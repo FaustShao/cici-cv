@@ -20,9 +20,11 @@ class Check(HTMLParser):
    elif target.parent==root/'cecilia-world/assets' and re.fullmatch(r'.+-[\w-]{8}\.js',target.name):
     if u.query:errors.append(f'Hashed module URL differs from its imports: {value}')
    elif target.suffix in {'.html','.js','.css'}and parse_qs(u.query).get('build')!=[revision]:errors.append(f'Unversioned runtime: {value}')
+release_guard = '<script>' + (root/'release-guard.js').read_text() + '</script>'
 for p in root.rglob('*.html'):
  text=p.read_text();Check(p).feed(text)
- if re.search(r'location\.(?:replace|assign)\(',text):errors.append('Entry still uses script redirect: '+str(p.relative_to(root)))
+ if release_guard not in text:errors.append('Missing current release guard: '+str(p.relative_to(root)))
+ if re.search(r'location\.(?:replace|assign)\(',text.replace(release_guard,'',1)):errors.append('Entry still uses script redirect: '+str(p.relative_to(root)))
 for p in root.rglob('*.css'):
  for _,value in re.findall(r'url\(\s*(["\']?)([^)"\']+)\1\s*\)',p.read_text()):
   u=urlsplit(value)
@@ -51,5 +53,10 @@ for source,target in json.loads(mobile_map.split('Object.entries(',1)[1].split('
   errors.append('Missing mobile artwork or full image: '+target)
  elif hashlib.sha256(path.read_bytes()).hexdigest()[:20]!=path.stem:
   errors.append('Mobile artwork checksum mismatch: '+target)
+reader_previews=json.loads(mobile_map.split('window.CeciliaReaderPreviews = ',1)[1].removesuffix(';\n'))
+for variant in reader_previews.values():
+ path=root/variant['src']
+ if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()[:20]!=path.stem:
+  errors.append('Missing or changed reader preview: '+str(path))
 if errors:raise SystemExit('\n'.join(sorted(set(errors))))
 print(f'PASS production revision {revision}: current entry documents, versioned runtime references, no legacy UI, all static HTML/CSS dependencies present.')

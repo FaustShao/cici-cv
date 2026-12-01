@@ -7,7 +7,7 @@ import { T, createWorld } from "./create-world.js";
 import { texture, uniform } from "three/tsl";
 import { createEntranceSpeaker } from "./entrance-speaker.js";
 import { createFixtures } from "./scene-fixtures.js";
-import { createPortfolioStation } from "./portfolio-station.js";
+import { createPortfolioStation, loadPortfolioCover } from "./portfolio-station.js";
 import gsap from "gsap";
 import { createWorldMap } from "./world-map.js";
 import { subjectCorners, phonePose } from "./phone-framing.js";
@@ -36,7 +36,6 @@ const reader = $("reader"),
   pickables = [];
 let world,
   portfolio,
-  readerLoadTimer,
   readerPaused=false,
   place = "home",
   reading = false,
@@ -106,7 +105,6 @@ function closeReader() {
   returnFromOverlay("reader");
 }
 function clearReader() {
-  clearTimeout(readerLoadTimer);
   if (reader.open) reader.close();
   frames.forEach(f=>{
     try { f.contentDocument.querySelectorAll("video,audio").forEach(m=>m.pause());f.contentWindow.HAHA_READER?.dispose();f.contentWindow.SONIC_FILM?.dispose(); } catch {}
@@ -138,12 +136,12 @@ function openReader(title, file) {
       frame.dataset.project = project;
       frame.allow = "fullscreen";
       let loadNotice, boundDocument;
-      function showLoadNotice(failed = false) {
+      function showLoadError() {
         if (!frame.isConnected || frames.get(url) !== frame || boundDocument || loadNotice) return;
         loadNotice = document.createElement("div");
         loadNotice.className = "reader-load-notice";
         loadNotice.setAttribute("role", "status");
-        loadNotice.append(failed ? "作品未能打开 " : "项目加载较慢 ");
+        loadNotice.append("作品未能打开 ");
         const retry = document.createElement("button");
         retry.textContent = "重新加载";
         retry.onclick = () => openReader(title, file);
@@ -157,8 +155,7 @@ function openReader(title, file) {
         }
         $("frames").append(loadNotice);
       }
-      readerLoadTimer = setTimeout(showLoadNotice, 8000);
-      frame.addEventListener("error", () => showLoadNotice(true));
+      frame.addEventListener("error", showLoadError);
       const bindReader = () => {
         try {
           if(!frame.isConnected||frames.get(url)!==frame)return;
@@ -166,7 +163,6 @@ function openReader(title, file) {
           if (!doc?.head || doc === boundDocument || doc.URL === "about:blank") return;
           if (project && !doc.documentElement.dataset.readerReady) return;
           if (document.querySelector('meta[name="cecilia-release"]') && !doc.querySelector('meta[name="cecilia-release"]')) return;
-          clearTimeout(readerLoadTimer);
           loadNotice?.remove();
           boundDocument = doc;
           clickSound.bind(doc);
@@ -217,7 +213,7 @@ function openReader(title, file) {
         const doc = frame.contentDocument;
         if (!doc || (document.querySelector('meta[name="cecilia-release"]') &&
             doc.URL !== "about:blank" && !doc.querySelector('meta[name="cecilia-release"]'))) {
-          showLoadNotice(true);
+          showLoadError();
         } else bindReader();
       });
       frames.set(url, frame);
@@ -414,8 +410,6 @@ async function startScene() {
     pipeline,
     center,
     clean,
-    english,
-    chinese,
   } = world;
   loadingScreen.setPercent(92);
   const pt = (x, y, z) => center.clone().add(new T.Vector3(x, y, z));
@@ -434,11 +428,12 @@ async function startScene() {
     return root;
   }
   const original = game.resources.areasModel.scene;
-  const [fixtures, resumeTexture, kioskTexture, labCovers] = await Promise.all([
+  const [fixtures, resumeTexture, kioskTexture, labCovers, firstCover] = await Promise.all([
     createFixtures(world),
     world.textures.loadAsync(world.asset("ui/resume-preview.webp?v=cv-fig-1")),
     world.textures.loadAsync(world.asset("ui/cecilia-map.png?v=contact-clearing")),
     prepareLabCovers(notes, contentRoot),
+    loadPortfolioCover(world),
   ]);
   loadingScreen.setPercent(94);
   function referencePose(key){
@@ -675,6 +670,7 @@ async function startScene() {
     });
   const chalkboard = createLabChalkboard(lab);
   world.updateLab = (project) => {
+    if (world.labCover?.name === project.name) return;
     const prepared = labCovers.get(project);
     if (!prepared) return;
     ctx.drawImage(prepared, 0, 0);
@@ -683,7 +679,7 @@ async function startScene() {
     world.labCover = { name: project.name, source: prepared.dataset.source };
   };
   world.updateLab(notes[0]);
-  portfolio = await createPortfolioStation(world,openCurrent);
+  portfolio = createPortfolioStation(world,openCurrent,firstCover);
   window.preview = {game,area:portfolio.area,renderer,select:index=>portfolio.select(index),readWork:openCurrent};
   $("previous").onclick=()=>portfolio.select(portfolio.selected-1);
   $("next").onclick=()=>portfolio.select(portfolio.selected+1);
@@ -994,6 +990,14 @@ async function startScene() {
       if (!document.body.dataset.ready) {
         $("fallback").hidden = true;
         document.body.dataset.ready = "true";
+        if (world.webKit && !phone.matches && place === "home") {
+          const prepare = () => {
+            if (place !== "home" || reading || document.hidden || document.body.dataset.failed) return;
+            Promise.resolve().then(() => portfolio.prepareShaders()).catch(error => console.warn("Exhibit shader warmup:", error));
+          };
+          if (window.requestIdleCallback) window.requestIdleCallback(prepare, {timeout: 1000});
+          else setTimeout(prepare, 0);
+        }
       }
       loadingScreen.finish();
       if(entryFlashPending){

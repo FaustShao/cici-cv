@@ -7,7 +7,7 @@ const release=JSON.parse(fs.readFileSync('public/release.json'));
  for(const entry of release.entrypoints){
   const url=new URL(entry,base).href;const response=await p.goto(url,{waitUntil:'domcontentloaded'});assert.equal(response.status(),200);assert.equal(p.url(),url,'No intermediate redirect document');
   assert.equal(await p.locator('meta[name=cecilia-release]').getAttribute('content'),release.revision);
-  assert.equal(await p.locator('.island-shell,.hero,.entry-grid').count(),0,'No old site shell remains');
+  assert.equal(await p.locator(entry==='boomind.html'?'.island-shell,.hero:not([aria-labelledby=hero-title]),.entry-grid':'.island-shell,.hero,.entry-grid').count(),0,'No old site shell remains');
  }
  for(const entry of ['island-ui.js','island.css','site.js','click-sounds.html','cecilia-world/review/'])assert.equal((await staticContext.request.get(new URL(entry,base).href)).status(),404);
  await staticContext.close();console.log('PASS all published entries: direct current documents; no legacy shell, scripts, audition page or review directory.');
@@ -20,9 +20,23 @@ const release=JSON.parse(fs.readFileSync('public/release.json'));
  });
  let gate=true;await c.route(new URL('release.json',base).href,async route=>{if(gate){gate=false;await manifestGate;}await route.continue()});
  await c.goto(new URL('index.html?audit=cache#other',base).href,{waitUntil:'domcontentloaded'});
- assert.equal(await c.locator('#obsolete-probe').count(),1);assert.equal(await c.locator('body').evaluate(e=>getComputedStyle(e).opacity),'0','Stale UI cannot paint even if a child forces visibility');
+ assert.equal(await c.locator('#obsolete-probe').count(),1);assert.ok(await c.locator('#obsolete-probe').isHidden(),'Stale UI cannot paint even if a child forces visibility');
  releaseManifest();await c.waitForURL(url=>url.searchParams.get('build')===release.revision);await c.waitForFunction(()=>!document.documentElement.dataset.releaseState);
  assert.equal(await c.locator('#obsolete-probe').count(),0);assert.equal(new URL(c.url()).hash,'#other');await cacheContext.close();console.log('PASS cached old HTML stays unpainted, switches to the current revision once, and preserves the requested section.');
+ // A same-release reader shares the server-confirmed manifest even on a slow connection.
+ const embedded = await b.newPage();
+ let requests = 0;
+ await embedded.route(new URL('release.json',base).href, async route => {
+  requests++;
+  await route.continue();
+ });
+ await embedded.goto(new URL('404.html',base).href);
+ await embedded.waitForFunction(()=>!document.documentElement.dataset.releaseState);
+ const childURL = new URL('404.html',base); childURL.searchParams.set('build',release.revision);
+ await embedded.evaluate(url=>{const f=document.createElement('iframe');f.src=url;document.body.append(f);},childURL.href);
+ await embedded.frameLocator('iframe').locator('h1').waitFor();
+ assert.equal(requests,1,'An embedded document matching its verified parent has no release round trip');
+ await embedded.close();
  const resourcePage=await b.newPage({viewport:{width:1100,height:800}}),firstCoverRequests=[];
  resourcePage.on('request',r=>{if(/page-01(?:-small)?\.webp/.test(r.url()))firstCoverRequests.push(r.url())});
  await resourcePage.goto(new URL('gazette.html',base).href);await resourcePage.waitForFunction(()=>document.documentElement.dataset.pageBoot==='ready'&&!document.documentElement.dataset.releaseState,null,{timeout:90000});
@@ -35,7 +49,7 @@ const release=JSON.parse(fs.readFileSync('public/release.json'));
  await page.waitForFunction(()=>window.designWorld&&document.body.dataset.ready&&!document.documentElement.dataset.releaseState,null,{timeout:120000});
  assert.equal(new URL(page.url()).pathname,new URL('index.html',base).pathname,'Home renders in the first document');
  assert.ok(await page.evaluate(()=>designWorld.world.labCover.source.includes('icod')));
- await page.evaluate(()=>designWorld.go('other'));assert.equal(await page.locator('#other-position').innerText(),'1 / 4');
+ await page.evaluate(()=>designWorld.go('other'));assert.equal(await page.locator('#other-position').innerText(), '1 / '+await page.evaluate(()=>RESUME.projects.filter(p=>p.collection!=='portfolio').length));
  await page.screenshot({path:'/tmp/production-home-direct.png',timeout:45000});
  await page.goto(new URL('portfolio.html?webgl=1',base).href,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.preview&&document.body.dataset.ready&&!document.documentElement.dataset.releaseState,null,{timeout:120000});

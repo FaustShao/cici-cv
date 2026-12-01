@@ -1,13 +1,10 @@
+import manifest from "../../../assets/icod/manifest.json";
 import { versionedURL } from "./world-base.js";
 import './icod.css';
 import '../../../project-info.css';
 import '../../../project-info.js';
 const $ = id => document.getElementById(id);
 const root = new URL('../assets/icod/', location.href);
-const manifest = await fetch(versionedURL('manifest.json', root)).then(response => {
-  if (!response.ok) throw new Error('ICoD archive could not be loaded');
-  return response.json();
-});
 const sections = manifest.sections;
 const state = { section: 'final', index: 0, view: 'space', zoom: false };
 const asset = path => versionedURL(path, root);
